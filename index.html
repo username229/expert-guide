@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>OrcaCalc · Orçamento Inteligente</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="login-screen">
+  <div class="auth-bg-left">
+    <div class="auth-brand">
+      <div class="auth-logo-wrap">
+        <span class="auth-logo-icon">🧮</span>
+      </div>
+      <h1 class="auth-brand-name">OrcaCalc</h1>
+      <p class="auth-brand-tagline">Orçamentos inteligentes<br>para carpintaria</p>
+      <div class="auth-features">
+        <div class="auth-feat"><span>⚡</span><span>Cálculo automático por descrição</span></div>
+        <div class="auth-feat"><span>📄</span><span>Exportação DOCX profissional</span></div>
+        <div class="auth-feat"><span>💾</span><span>Dados guardados na nuvem</span></div>
+        <div class="auth-feat"><span>🕓</span><span>Histórico de orçamentos</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="auth-right">
+    <!-- LOGIN FORM -->
+    <div class="auth-form" id="form-login">
+      <div class="auth-form-header">
+        <h2>Bem-vindo de volta</h2>
+        <p>Entre na sua conta para continuar</p>
+      </div>
+      <div class="auth-err" id="login-err"></div>
+      <div class="auth-field">
+        <label>Email</label>
+        <div class="auth-input-wrap">
+          <span class="auth-input-icon">✉️</span>
+          <input id="l-email" type="email" placeholder="email@empresa.com" autocomplete="email">
+        </div>
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <div class="auth-input-wrap">
+          <span class="auth-input-icon">🔒</span>
+          <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password">
+          <button class="auth-eye" onclick="togglePwd('l-pass',this)" type="button" tabindex="-1">👁</button>
+        </div>
+      </div>
+      <button class="auth-btn-main" onclick="doLogin()" id="login-btn">
+        <span id="login-btn-txt">Entrar</span>
+        <span id="login-btn-sp" class="auth-spinner" style="display:none"></span>
+      </button>
+      <div class="auth-switch">
+        Não tem conta? <a onclick="switchAuthForm('register')" href="#">Criar conta grátis</a>
+      </div>
+    </div>
+    <!-- REGISTER FORM -->
+    <div class="auth-form" id="form-register" style="display:none">
+      <div class="auth-form-header">
+        <h2>Criar conta grátis</h2>
+        <p>Comece a usar o OrcaCalc hoje</p>
+      </div>
+      <div class="auth-err" id="reg-err"></div>
+      <div class="auth-field">
+        <label>Email</label>
+        <div class="auth-input-wrap">
+          <span class="auth-input-icon">✉️</span>
+          <input id="r-email" type="email" placeholder="email@empresa.com">
+        </div>
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <div class="auth-input-wrap">
+          <span class="auth-input-icon">🔒</span>
+          <input id="r-pass" type="password" placeholder="Mínimo 6 caracteres">
+          <button class="auth-eye" onclick="togglePwd('r-pass',this)" type="button" tabindex="-1">👁</button>
+        </div>
+      </div>
+      <div class="auth-field">
+        <label>Confirmar Password</label>
+        <div class="auth-input-wrap">
+          <span class="auth-input-icon">🔒</span>
+          <input id="r-pass2" type="password" placeholder="Repita a password">
+        </div>
+      </div>
+      <button class="auth-btn-main" onclick="doRegister()" id="reg-btn">
+        <span id="reg-btn-txt">Criar conta</span>
+        <span id="reg-btn-sp" class="auth-spinner" style="display:none"></span>
+      </button>
+      <div class="auth-switch">
+        Já tem conta? <a onclick="switchAuthForm('login')" href="#">Entrar</a>
+      </div>
+    </div>
+    <p class="auth-footer">🔐 Dados protegidos com Supabase · Moçambique</p>
+  </div>
+</div>
+
+<!-- DB LOADING -->
+<div id="db-loading">
+  <div class="db-loading-box">
+    <div class="sp"></div>
+    <p id="db-loading-txt">A carregar dados...</p>
+  </div>
+</div>
+
+
+<aside class="sidebar">
+  <div class="sb-logo">
+    <h1>🧮 OrcaCalc</h1>
+    <p>Gestão de Orçamentos</p>
+    <span class="ver">PRO · MT</span>
+  </div>
+  <div class="nav-sec">Menu</div>
+  <div class="nav-item active" onclick="goTab('dashboard',this)"><span class="ico">🏠</span><span>Dashboard</span></div>
+  <div class="nav-item" onclick="goTab('precario',this)"><span class="ico">📋</span><span>Precário</span><span class="bc" id="nb-pre">0</span></div>
+  <div class="nav-item" onclick="goTab('orcamento',this)"><span class="ico">📦</span><span>Orçamento</span><span class="bc" id="nb-orc">0</span></div>
+  <div class="nav-item" onclick="goTab('historico',this)"><span class="ico">🕓</span><span>Histórico</span><span class="bc" id="nb-hist">0</span></div>
+  <div class="nav-item" onclick="goTab('exportar',this)"><span class="ico">📤</span><span>Exportar</span></div>
+  <div class="sb-footer">
+    <div class="sm-stats">
+      <div class="sm-box"><div class="l">Subtotal</div><div class="v" id="sb-sub">MT 0</div></div>
+      <div class="sm-box"><div class="l">Total</div><div class="v" id="sb-tot" style="color:#60a5fa">MT 0</div></div>
+    </div>
+  </div>
+  <div class="sb-user" id="sb-user-box" style="display:none">
+    <div class="av" id="sb-avatar">?</div>
+    <div class="info"><div class="nm">Minha Conta</div><div class="em" id="sb-email">—</div></div>
+    <button class="btn btn-icon" onclick="doLogout()" style="background:rgba(255,255,255,.08);color:rgba(255,255,255,.5);font-size:12px" title="Sair">↩</button>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="tb-title">Dashboard <span>Orçamento Inteligente</span></div>
+    <div class="top-btns">
+      <button class="btn btn-outline" onclick="goTab('exportar',document.querySelectorAll('.nav-item')[4])">📤 Exportar</button>
+      <button class="btn btn-primary" onclick="goTab('orcamento',document.querySelectorAll('.nav-item')[2])">+ Item</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="stats-row">
+        <div class="stat-card"><div class="sl">Produtos no Precário</div><div class="sv" id="d-npre" style="color:var(--accent)">0</div><div class="ss">itens cadastrados</div></div>
+        <div class="stat-card"><div class="sl">Itens Orçamento</div><div class="sv" id="d-norc" style="color:var(--green)">0</div><div class="ss">linhas adicionadas</div></div>
+        <div class="stat-card"><div class="sl">Subtotal</div><div class="sv" id="d-sub" style="font-size:16px">MT 0,00</div><div class="ss">antes do IVA</div></div>
+        <div class="stat-card"><div class="sl">Total c/ IVA</div><div class="sv" id="d-tot" style="font-size:16px;color:var(--accent)">MT 0,00</div><div class="ss" id="d-iva-lbl">IVA: MT 0,00</div></div>
+      </div>
+
+      <div style="background:linear-gradient(135deg,#1b1f2e,#2d3460);border-radius:14px;padding:20px 24px;margin-bottom:18px;display:flex;align-items:center;gap:14px;overflow:hidden;position:relative">
+        <div style="position:absolute;right:-20px;top:-20px;width:140px;height:140px;background:rgba(91,127,255,.1);border-radius:50%"></div>
+        <span style="font-size:26px">⚡</span>
+        <div style="flex:1">
+          <div style="font-size:14px;font-weight:800;color:#fff">Calcular Orçamento por Descrição</div>
+          <div style="font-size:12px;color:rgba(255,255,255,.4);margin-top:2px">Descreva o projecto — o programa identifica os móveis, materiais e busca os preços do precário</div>
+        </div>
+        <span style="background:rgba(91,127,255,.3);color:#93c5fd;font-size:10px;font-weight:700;border-radius:6px;padding:3px 10px;white-space:nowrap">MOTOR LOCAL</span>
+      </div>
+
+      <div class="g2" style="align-items:start">
+        <div class="card" style="border:2px solid #bfdbfe">
+          <div class="card-head" style="background:linear-gradient(135deg,#eff6ff,#f0f4ff)">
+            <div class="card-title">⚡ Descreva o Projecto</div>
+            <span class="pill pill-blue">Cálculo Automático</span>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label>Escreva livremente — separe itens com ponto e vírgula ou nova linha</label>
+              <textarea id="ai-input" rows="9" style="font-size:13px;line-height:1.9;border:1.5px solid #bfdbfe" placeholder="Exemplos:&#10;produção e montagem de closet com espelho com MDF cor BEGE;&#10;aparador flutuante com espelho redondo com MDF RIPADO E MOLDURA DOURADA;&#10;rack de tv com iluminação LED;&#10;2 camas solteiro e 1 casal&#10;&#10;Também aceita:&#10;cozinha em melamina branca&#10;roupeiro com portas de correr&#10;bancada granito quartz"></textarea>
+            </div>
+            <div id="calc-status" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#1d4ed8;font-weight:600;align-items:center;gap:8px">
+              <div class="spinner"></div><span id="calc-status-txt">A calcular...</span>
+            </div>
+            <button id="calc-btn" class="btn btn-primary" style="width:100%;padding:13px;font-size:14px" onclick="calcOrcamento()">
+              ⚡ Calcular Orçamento
+            </button>
+            <p style="margin-top:9px;font-size:11px;color:var(--sub);text-align:center">Reconhece: closet, cama, rack, aparador, cozinha, roupeiro, bancada e mais</p>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="card" id="ai-result-card" style="display:none;border:2px solid #bbf7d0">
+            <div class="card-head" style="background:linear-gradient(135deg,#f0fdf4,#ecfdf5)">
+              <div class="card-title" style="color:var(--green)">✅ Orçamento Calculado</div>
+              <button class="btn btn-green btn-sm" onclick="goTab('orcamento',document.querySelectorAll('.nav-item')[2])">Ver completo →</button>
+            </div>
+            <div class="tbl-wrap" style="max-height:300px;overflow-y:auto">
+              <table class="tbl">
+                <thead><tr><th>Projecto / Material</th><th class="r">Qtd</th><th class="r">Preço Unit.</th><th class="r">Total</th></tr></thead>
+                <tbody id="ai-res-body"></tbody>
+              </table>
+            </div>
+            <div style="padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:12px;color:var(--sub)" id="ai-res-summary"></span>
+              <div style="text-align:right">
+                <div style="font-size:10px;color:var(--sub);text-transform:uppercase;letter-spacing:.07em">Total c/ IVA 16%</div>
+                <div style="font-size:19px;font-weight:800;font-family:var(--mono);color:var(--accent)" id="ai-res-total"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">📋 Precário Disponível</div>
+              <button class="btn btn-outline btn-sm" onclick="goTab('precario',document.querySelectorAll('.nav-item')[1])">Gerir →</button>
+            </div>
+            <div class="tbl-wrap" style="max-height:220px;overflow-y:auto">
+              <table class="tbl"><thead><tr><th>Produto</th><th>Und.</th><th class="r">Preço</th></tr></thead><tbody id="dash-pre-body"></tbody></table>
+            </div>
+            <div class="chip-row" id="dash-chips" style="padding:10px 14px;border-top:1px solid var(--border)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRECÁRIO -->
+    <div class="panel" id="panel-precario">
+      <div class="g2" style="align-items:start;margin-bottom:18px">
+        <div class="card">
+          <div class="card-head"><div class="card-title">📤 Importar Planilha</div></div>
+          <div class="card-body">
+            <div class="upload-zone" onclick="document.getElementById('inp-xlsx').click()"
+              ondragover="event.preventDefault();this.classList.add('drag')"
+              ondragleave="this.classList.remove('drag')"
+              ondrop="dropXlsx(event)">
+              <input type="file" id="inp-xlsx" accept=".xlsx,.xls,.csv" style="display:none" onchange="importXlsx(this)">
+              <div style="font-size:28px;margin-bottom:8px">📊</div>
+              <div style="font-weight:700;margin-bottom:3px">Arraste ou clique para importar</div>
+              <div style="font-size:12px;color:var(--sub)">Excel (.xlsx, .xls) ou CSV · Colunas: <strong>Produto | Unidade | Preço</strong></div>
+            </div>
+            <div style="margin-top:10px;font-size:11px;color:var(--sub);line-height:1.7">💡 O programa detecta automaticamente as colunas. A 1ª linha deve ser o cabeçalho.</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">➕ Adicionar Manual</div></div>
+          <div class="card-body">
+            <div class="g2">
+              <div class="field"><label>Produto</label><input id="add-nome" placeholder="Ex: Dobradiça 3''"></div>
+              <div class="field"><label>Categoria</label>
+                <select id="add-cat"><option>Material</option><option>Ferragem</option><option>Acabamento</option><option>Montagem</option><option>Pedra</option><option>Outros</option></select>
+              </div>
+              <div class="field"><label>Unidade</label>
+                <select id="add-unid"><option>un</option><option>m</option><option>m²</option><option>m³</option><option>kg</option><option>L</option><option>hr</option><option>cx</option><option>pc</option><option>vb</option><option>jg</option></select>
+              </div>
+              <div class="field"><label>Preço (MT)</label><input id="add-preco" type="number" min="0" step="0.01" placeholder="0,00"></div>
+            </div>
+            <button class="btn btn-green" style="width:100%" onclick="addPrecario()">+ Adicionar ao Precário</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">📋 Tabela de Preços <span class="pill pill-blue" id="pre-cnt">0 itens</span></div>
+          <div class="flex">
+            <div class="search-bar" style="width:190px"><span>🔍</span><input id="pre-search" placeholder="Buscar..." oninput="renderPrecario()"></div>
+            <select id="pre-fcat" style="width:130px;font-size:12px;padding:7px 10px" onchange="renderPrecario()">
+              <option value="">Todas</option><option>Material</option><option>Ferragem</option><option>Acabamento</option><option>Montagem</option><option>Pedra</option><option>Outros</option>
+            </select>
+            <button class="btn btn-red-soft btn-sm" onclick="clearPrecario()">🗑 Limpar</button>
+          </div>
+        </div>
+        <div class="tbl-wrap" style="max-height:480px;overflow-y:auto">
+          <div class="empty" id="pre-empty"><div class="ei">📋</div><p>Nenhum produto.<br>Importe ou adicione manualmente.</p></div>
+          <table class="tbl" id="pre-table" style="display:none">
+            <thead><tr><th>Produto</th><th>Categoria</th><th>Und.</th><th class="r">Preço</th><th style="text-align:center">Ações</th></tr></thead>
+            <tbody id="pre-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ORÇAMENTO -->
+    <div class="panel" id="panel-orcamento">
+      <div class="g2" style="align-items:start;margin-bottom:18px">
+        <div class="card">
+          <div class="card-head"><div class="card-title">📝 Adicionar por Texto</div></div>
+          <div class="card-body">
+            <div class="field"><label>Produto + quantidade por linha</label>
+              <textarea id="qi2" rows="5" placeholder="Dobradiças 12&#10;MDF 3&#10;Corredores 4&#10;Pés 8&#10;Fitagens 80"></textarea>
+            </div>
+            <button class="btn btn-primary" style="width:100%" onclick="processLines(document.getElementById('qi2').value.trim());document.getElementById('qi2').value=''">⚡ Buscar Preços e Adicionar</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">➕ Item Manual</div></div>
+          <div class="card-body">
+            <div class="field"><label>Produto</label><input id="on" placeholder="Nome do produto" list="pre-dl"><datalist id="pre-dl"></datalist></div>
+            <div class="g3">
+              <div class="field"><label>Qtd</label><input id="oq" type="number" min="0" step="0.01" value="1"></div>
+              <div class="field"><label>Unidade</label>
+                <select id="ou"><option>un</option><option>m</option><option>m²</option><option>m³</option><option>kg</option><option>L</option><option>hr</option><option>cx</option><option>pc</option><option>vb</option><option>jg</option></select>
+              </div>
+              <div class="field"><label>Preço (MT)</label><input id="op" type="number" min="0" step="0.01" placeholder="Auto"></div>
+            </div>
+            <div class="g2">
+              <div class="field"><label>Desconto (%)</label><input id="od" type="number" min="0" max="100" step="0.1" value="0"></div>
+              <div class="field"><label>Obs.</label><input id="oo" placeholder="Opcional"></div>
+            </div>
+            <button class="btn btn-green" style="width:100%" onclick="addOrcManual()">+ Adicionar</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">📦 Itens do Orçamento <span class="pill pill-green" id="orc-cnt">0 itens</span></div>
+          <div class="flex">
+            <div class="search-bar" style="width:190px"><span>🔍</span><input id="orc-search" placeholder="Buscar..." oninput="renderOrc()"></div>
+            <button class="btn btn-red-soft btn-sm" onclick="clearOrc()">🗑 Limpar</button>
+          </div>
+        </div>
+        <div class="tbl-wrap" style="max-height:420px;overflow-y:auto">
+          <div class="empty" id="orc-empty"><div class="ei">📦</div><p>Nenhum item ainda.</p></div>
+          <table class="tbl" id="orc-table" style="display:none">
+            <thead><tr><th>#</th><th>Produto</th><th>Qtd</th><th>Und.</th><th class="r">Vl.Unit.</th><th class="r">Desc.%</th><th class="r">Total</th><th>Match</th><th>Obs.</th><th style="text-align:center">Ações</th></tr></thead>
+            <tbody id="orc-body"></tbody>
+          </table>
+        </div>
+        <div class="iva-row">
+          <label>IVA (%)</label>
+          <input id="iva-pct" type="number" value="16" min="0" max="100" step="0.1" style="width:80px;text-align:right" oninput="recalc()">
+          <span style="font-size:13px;color:var(--sub);flex:1;text-align:right" id="iva-lbl">Valor IVA: MT 0,00</span>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px">
+        <button class="btn btn-green" style="padding:11px 22px;font-size:14px" onclick="saveOrcamento()">💾 Guardar no Supabase</button>
+        <button class="btn btn-outline btn-sm" onclick="goTab('exportar',document.querySelectorAll('.nav-item')[4])">📤 Exportar</button>
+      </div>
+      <div class="mt20 totals-card">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.35);margin-bottom:12px">Resumo Financeiro</div>
+        <div class="t-row"><span class="t-lbl">Subtotal</span><span class="t-val" id="t-sub">MT 0,00</span></div>
+        <div class="t-row"><span class="t-lbl" id="t-iva-lbl">IVA (16%)</span><span class="t-val" id="t-iva" style="color:#fbbf24">MT 0,00</span></div>
+        <div class="t-row"><span>TOTAL GERAL</span><span class="t-val" id="t-tot" style="color:#60a5fa">MT 0,00</span></div>
+      </div>
+    </div>
+
+
+    <!-- HISTÓRICO -->
+    <div class="panel" id="panel-historico">
+      <div class="flex-b" style="margin-bottom:16px">
+        <div>
+          <div style="font-size:18px;font-weight:800">🕓 Histórico de Orçamentos</div>
+          <div style="font-size:12px;color:var(--sub);margin-top:2px">Todos os orçamentos guardados na sua conta</div>
+        </div>
+        <button class="btn btn-primary" onclick="goTab('orcamento',document.querySelectorAll('.nav-item')[2])">+ Novo Orçamento</button>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">📋 Orçamentos Guardados <span class="pill pill-blue" id="hist-cnt">0</span></div>
+          <div class="search-bar" style="width:200px"><span>🔍</span><input id="hist-search" placeholder="Buscar cliente..." oninput="renderHistorico()"></div>
+        </div>
+        <div class="tbl-wrap">
+          <div class="empty" id="hist-empty"><div class="ei">🕓</div><p>Nenhum orçamento guardado ainda.<br>Crie um e clique em <strong>Guardar</strong>.</p></div>
+          <table class="tbl" id="hist-table" style="display:none">
+            <thead><tr><th>Nº</th><th>Cliente</th><th>Data</th><th>Itens</th><th class="r">Total</th><th>Estado</th><th style="text-align:center">Ações</th></tr></thead>
+            <tbody id="hist-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPORTAR -->
+    <div class="panel" id="panel-exportar">
+      <div class="g2" style="align-items:start">
+        <div class="card">
+          <div class="card-head"><div class="card-title">🏢 Dados do Documento</div></div>
+          <div class="card-body">
+            <div class="g2">
+              <div class="field"><label>Empresa</label><input id="ex-emp" placeholder="Nome da empresa" oninput="recalc()"></div>
+              <div class="field"><label>NUIT</label><input id="ex-nuit" placeholder="000000000"></div>
+              <div class="field"><label>Cliente</label><input id="ex-cli" placeholder="Nome do cliente" oninput="recalc()"></div>
+              <div class="field"><label>Nº Orçamento</label><input id="ex-num" value="2025-001"></div>
+              <div class="field"><label>Data</label><input id="ex-data" type="date"></div>
+              <div class="field"><label>Validade</label><input id="ex-val" type="date"></div>
+            </div>
+            <div class="field"><label>Condições de Pagamento</label><input id="ex-cond" placeholder="Ex: 50% entrada, 50% na entrega"></div>
+            <div class="field"><label>Observações</label><textarea id="ex-obs" rows="3" placeholder="Prazo de entrega, garantia..."></textarea></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="totals-card">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.35);margin-bottom:12px">Resumo para Exportação</div>
+            <div class="t-row"><span class="t-lbl">Empresa</span><span class="t-val" id="ex-r-emp" style="font-family:'Outfit',sans-serif;font-size:13px">—</span></div>
+            <div class="t-row"><span class="t-lbl">Cliente</span><span class="t-val" id="ex-r-cli" style="font-family:'Outfit',sans-serif;font-size:13px">—</span></div>
+            <div class="t-row"><span class="t-lbl">Itens</span><span class="t-val" id="ex-r-itens">0</span></div>
+            <div class="t-row"><span class="t-lbl">Subtotal</span><span class="t-val" id="ex-r-sub">MT 0,00</span></div>
+            <div class="t-row"><span class="t-lbl" id="ex-r-iva-lbl">IVA (16%)</span><span class="t-val" id="ex-r-iva" style="color:#fbbf24">MT 0,00</span></div>
+            <div class="t-row"><span>TOTAL</span><span class="t-val" id="ex-r-tot" style="color:#60a5fa">MT 0,00</span></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">📤 Exportar</div></div>
+            <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+              <button id="docx-btn" class="btn btn-primary" style="width:100%;padding:12px" onclick="exportDOCX()">📄 Exportar Word (.docx)</button>
+              <button class="btn btn-outline" style="width:100%;padding:12px" onclick="exportPDF()">🖨️ Imprimir / PDF</button>
+              <button class="btn btn-green" style="width:100%;padding:12px" onclick="exportExcel()">📊 Exportar Excel (.xlsx)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-bg" id="modal-pre">
+  <div class="modal">
+    <h2>✏️ Editar Produto</h2>
+    <input type="hidden" id="m-id">
+    <div class="g2">
+      <div class="field"><label>Produto</label><input id="m-nome"></div>
+      <div class="field"><label>Categoria</label><select id="m-cat"><option>Material</option><option>Ferragem</option><option>Acabamento</option><option>Montagem</option><option>Pedra</option><option>Outros</option></select></div>
+      <div class="field"><label>Unidade</label><select id="m-unid"><option>un</option><option>m</option><option>m²</option><option>m³</option><option>kg</option><option>L</option><option>hr</option><option>cx</option><option>pc</option><option>vb</option><option>jg</option></select></div>
+      <div class="field"><label>Preço (MT)</label><input id="m-preco" type="number" min="0" step="0.01"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="document.getElementById('modal-pre').classList.remove('open')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEditPre()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-orc">
+  <div class="modal">
+    <h2>✏️ Editar Item</h2>
+    <input type="hidden" id="mo-id">
+    <div class="g2">
+      <div class="field" style="grid-column:1/-1"><label>Produto</label><input id="mo-nome"></div>
+      <div class="field"><label>Quantidade</label><input id="mo-qtd" type="number" min="0" step="0.01"></div>
+      <div class="field"><label>Unidade</label><select id="mo-unid"><option>un</option><option>m</option><option>m²</option><option>m³</option><option>kg</option><option>L</option><option>hr</option><option>cx</option><option>pc</option><option>vb</option><option>jg</option></select></div>
+      <div class="field"><label>Preço (MT)</label><input id="mo-preco" type="number" min="0" step="0.01"></div>
+      <div class="field"><label>Desconto (%)</label><input id="mo-desc" type="number" min="0" max="100" step="0.1"></div>
+      <div class="field" style="grid-column:1/-1"><label>Observação</label><input id="mo-obs"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="document.getElementById('modal-orc').classList.remove('open')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEditOrc()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+
+<script src="app.js"></script>
+</body>
+</html>
